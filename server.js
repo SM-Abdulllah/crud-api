@@ -19,8 +19,35 @@ function isValidTitle(title) {
   return typeof title === "string" && title.trim().length > 0;
 }
 
+function findTaskIndexById(id) {
+  return tasks.findIndex((task) => task.id === Number(id));
+}
+
 function getNextTaskId() {
   return tasks.length === 0 ? 1 : Math.max(...tasks.map((task) => task.id)) + 1;
+}
+
+function validateTaskUpdate(body) {
+  if (!body || Object.keys(body).length === 0) {
+    return "Request body must include title or done";
+  }
+
+  const hasTitle = Object.prototype.hasOwnProperty.call(body, "title");
+  const hasDone = Object.prototype.hasOwnProperty.call(body, "done");
+
+  if (!hasTitle && !hasDone) {
+    return "Request body must include title or done";
+  }
+
+  if (hasTitle && !isValidTitle(body.title)) {
+    return "Title must be a non-empty string";
+  }
+
+  if (hasDone && typeof body.done !== "boolean") {
+    return "Done must be true or false";
+  }
+
+  return null;
 }
 
 app.get("/", (req, res) => {
@@ -64,6 +91,41 @@ app.post("/tasks", (req, res) => {
 
   tasks.push(task);
   res.status(201).json(task);
+});
+
+app.put("/tasks/:id", (req, res) => {
+  const task = findTaskById(req.params.id);
+
+  if (!task) {
+    return res.status(404).json({ error: `Task ${req.params.id} not found` });
+  }
+
+  const validationError = validateTaskUpdate(req.body);
+
+  if (validationError) {
+    return res.status(400).json({ error: validationError });
+  }
+
+  if (Object.prototype.hasOwnProperty.call(req.body, "title")) {
+    task.title = req.body.title.trim();
+  }
+
+  if (Object.prototype.hasOwnProperty.call(req.body, "done")) {
+    task.done = req.body.done;
+  }
+
+  res.json(task);
+});
+
+app.delete("/tasks/:id", (req, res) => {
+  const taskIndex = findTaskIndexById(req.params.id);
+
+  if (taskIndex === -1) {
+    return res.status(404).json({ error: `Task ${req.params.id} not found` });
+  }
+
+  tasks.splice(taskIndex, 1);
+  res.status(204).send();
 });
 
 app.use((err, req, res, next) => {
