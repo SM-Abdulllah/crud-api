@@ -1,4 +1,5 @@
 const express = require("express");
+const Database = require("better-sqlite3");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
 
@@ -12,11 +13,40 @@ const swaggerHtml = swaggerUi
   .replaceAll('href="./', 'href="/docs/')
   .replaceAll('src="./', 'src="/docs/');
 
-const tasks = [
-  { id: 1, title: "Learn Express basics", done: true },
-  { id: 2, title: "Build a CRUD API", done: false },
-  { id: 3, title: "Document the endpoints", done: false },
+const db = new Database("tasks.db");
+
+const seedTasks = [
+  { title: "Learn Express basics", done: true },
+  { title: "Build a CRUD API", done: false },
+  { title: "Document the endpoints", done: false },
 ];
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS tasks (
+    id INTEGER PRIMARY KEY,
+    title TEXT NOT NULL,
+    done INTEGER NOT NULL DEFAULT 0
+  )
+`);
+
+const taskCount = db.prepare("SELECT COUNT(*) AS count FROM tasks").get().count;
+
+if (taskCount === 0) {
+  const insertTask = db.prepare("INSERT INTO tasks (title, done) VALUES (?, ?)");
+  const seedDatabase = db.transaction((tasksToSeed) => {
+    for (const task of tasksToSeed) {
+      insertTask.run(task.title, task.done ? 1 : 0);
+    }
+  });
+
+  seedDatabase(seedTasks);
+}
+
+const tasks = seedTasks.map((task, index) => ({
+  id: index + 1,
+  title: task.title,
+  done: task.done,
+}));
 
 function findTaskById(id) {
   return tasks.find((task) => task.id === Number(id));
