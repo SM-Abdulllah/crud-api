@@ -64,14 +64,6 @@ function isValidTitle(title) {
   return typeof title === "string" && title.trim().length > 0;
 }
 
-function findTaskIndexById(id) {
-  return tasks.findIndex((task) => task.id === Number(id));
-}
-
-function getNextTaskId() {
-  return tasks.length === 0 ? 1 : Math.max(...tasks.map((task) => task.id)) + 1;
-}
-
 function validateTaskUpdate(body) {
   if (!body || Object.keys(body).length === 0) {
     return "Request body must include title or done";
@@ -135,13 +127,11 @@ app.post("/tasks", (req, res) => {
     return res.status(400).json({ error: "Title is required" });
   }
 
-  const task = {
-    id: getNextTaskId(),
-    title: title.trim(),
-    done: false,
-  };
+  const result = db
+    .prepare("INSERT INTO tasks (title, done) VALUES (?, ?)")
+    .run(title.trim(), 0);
 
-  tasks.push(task);
+  const task = findTaskById(result.lastInsertRowid);
   res.status(201).json(task);
 });
 
