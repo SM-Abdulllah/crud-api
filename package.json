@@ -1,13 +1,13 @@
 {
   "name": "crud-api",
   "version": "1.0.0",
-  "description": "A beginner-friendly CRUD API for managing SQLite-backed tasks.",
+  "description": "A beginner-friendly CRUD API for managing PostgreSQL-backed tasks.",
   "main": "server.js",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node scripts/regression-test.js"
   },
   "dependencies": {
-    "better-sqlite3": "^12.11.1",
     "dotenv": "^17.4.2",
     "express": "^4.19.2",
     "pg": "^8.23.0",

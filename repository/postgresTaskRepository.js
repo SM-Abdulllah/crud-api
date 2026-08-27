@@ -117,9 +117,51 @@ async function getTaskById(id) {
   return mapTaskRow(result.rows[0]);
 }
 
+async function createTask(title) {
+  const result = await pool.query(
+    "INSERT INTO tasks (title, done) VALUES ($1, $2) RETURNING *",
+    [title, false]
+  );
+
+  return mapTaskRow(result.rows[0]);
+}
+
+async function updateTask(id, updates) {
+  const taskId = normalizeTaskId(id);
+
+  if (!taskId) {
+    return null;
+  }
+
+  const result = await pool.query(
+    "UPDATE tasks SET title = $1, done = $2 WHERE id = $3 RETURNING *",
+    [updates.title, updates.done, taskId]
+  );
+
+  return mapTaskRow(result.rows[0]);
+}
+
+async function deleteTask(id) {
+  const taskId = normalizeTaskId(id);
+
+  if (!taskId) {
+    return false;
+  }
+
+  const result = await pool.query(
+    "DELETE FROM tasks WHERE id = $1 RETURNING id",
+    [taskId]
+  );
+
+  return result.rowCount > 0;
+}
+
 module.exports = {
+  createTask,
+  deleteTask,
   getAllTasks,
   getTaskById,
   initializeDatabase,
   mapTaskRow,
+  updateTask,
 };
