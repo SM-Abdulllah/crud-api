@@ -1,9 +1,16 @@
 const express = require("express");
+const swaggerUi = require("swagger-ui-express");
+const openapi = require("./openapi.json");
 
 const app = express();
 const PORT = 3000;
 
 app.use(express.json());
+
+const swaggerHtml = swaggerUi
+  .generateHTML(openapi, { customCss: "", customSiteTitle: "Task API Docs" })
+  .replaceAll('href="./', 'href="/docs/')
+  .replaceAll('src="./', 'src="/docs/');
 
 const tasks = [
   { id: 1, title: "Learn Express basics", done: true },
@@ -61,6 +68,12 @@ app.get("/", (req, res) => {
 app.get("/health", (req, res) => {
   res.json({ status: "ok" });
 });
+
+app.get(["/docs", "/docs/"], (req, res) => {
+  res.send(swaggerHtml);
+});
+
+app.use("/docs", swaggerUi.serve);
 
 app.get("/tasks", (req, res) => {
   res.json(tasks);
