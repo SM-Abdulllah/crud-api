@@ -3,6 +3,8 @@ const express = require("express");
 const app = express();
 const PORT = 3000;
 
+app.use(express.json());
+
 const tasks = [
   { id: 1, title: "Learn Express basics", done: true },
   { id: 2, title: "Build a CRUD API", done: false },
@@ -11,6 +13,14 @@ const tasks = [
 
 function findTaskById(id) {
   return tasks.find((task) => task.id === Number(id));
+}
+
+function isValidTitle(title) {
+  return typeof title === "string" && title.trim().length > 0;
+}
+
+function getNextTaskId() {
+  return tasks.length === 0 ? 1 : Math.max(...tasks.map((task) => task.id)) + 1;
 }
 
 app.get("/", (req, res) => {
@@ -37,6 +47,31 @@ app.get("/tasks/:id", (req, res) => {
   }
 
   res.json(task);
+});
+
+app.post("/tasks", (req, res) => {
+  const { title } = req.body;
+
+  if (!isValidTitle(title)) {
+    return res.status(400).json({ error: "Title is required" });
+  }
+
+  const task = {
+    id: getNextTaskId(),
+    title: title.trim(),
+    done: false,
+  };
+
+  tasks.push(task);
+  res.status(201).json(task);
+});
+
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && "body" in err) {
+    return res.status(400).json({ error: "Request body must be valid JSON" });
+  }
+
+  next(err);
 });
 
 app.listen(PORT, () => {
