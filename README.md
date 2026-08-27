@@ -49,6 +49,16 @@ http://localhost:3000
 Swagger:
 http://localhost:3000/docs
 
+## A3 Stage 0: Postgres in Docker
+
+The first containerized database check used the official Postgres image with a named Docker volume:
+
+```bash
+docker run --name taskdb -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=tasks -p 5432:5432 -v taskdata:/var/lib/postgresql/data -d postgres:16-alpine
+```
+
+`docker exec taskdb pg_isready -U postgres -d tasks` confirmed that Postgres was accepting connections on port 5432.
+
 ## Endpoints
 
 The CRUD endpoint contract stayed the same as Assignment 1.
