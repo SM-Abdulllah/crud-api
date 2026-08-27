@@ -139,7 +139,7 @@ app.put("/tasks/:id", (req, res) => {
   const task = findTaskById(req.params.id);
 
   if (!task) {
-    return res.status(404).json({ error: `Task ${req.params.id} not found` });
+    return res.status(404).json({ error: "Task not found" });
   }
 
   const validationError = validateTaskUpdate(req.body);
@@ -148,25 +148,31 @@ app.put("/tasks/:id", (req, res) => {
     return res.status(400).json({ error: validationError });
   }
 
-  if (Object.prototype.hasOwnProperty.call(req.body, "title")) {
-    task.title = req.body.title.trim();
-  }
+  const nextTitle = Object.prototype.hasOwnProperty.call(req.body, "title")
+    ? req.body.title.trim()
+    : task.title;
+  const nextDone = Object.prototype.hasOwnProperty.call(req.body, "done")
+    ? req.body.done
+    : task.done;
 
-  if (Object.prototype.hasOwnProperty.call(req.body, "done")) {
-    task.done = req.body.done;
-  }
+  db.prepare("UPDATE tasks SET title = ?, done = ? WHERE id = ?").run(
+    nextTitle,
+    nextDone ? 1 : 0,
+    task.id
+  );
 
-  res.json(task);
+  res.json(findTaskById(task.id));
 });
 
 app.delete("/tasks/:id", (req, res) => {
-  const taskIndex = findTaskIndexById(req.params.id);
+  const result = db
+    .prepare("DELETE FROM tasks WHERE id = ?")
+    .run(Number(req.params.id));
 
-  if (taskIndex === -1) {
-    return res.status(404).json({ error: `Task ${req.params.id} not found` });
+  if (result.changes === 0) {
+    return res.status(404).json({ error: "Task not found" });
   }
 
-  tasks.splice(taskIndex, 1);
   res.status(204).send();
 });
 
