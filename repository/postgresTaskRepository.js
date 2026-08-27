@@ -51,6 +51,16 @@ function mapTaskRow(row) {
   };
 }
 
+function normalizeTaskId(id) {
+  const taskId = Number(id);
+
+  if (!Number.isInteger(taskId) || taskId < 1) {
+    return null;
+  }
+
+  return taskId;
+}
+
 async function initializeDatabase() {
   pool = createPool();
   await connectWithRetry();
@@ -88,7 +98,28 @@ async function initializeDatabase() {
   }
 }
 
+async function getAllTasks() {
+  const result = await pool.query("SELECT * FROM tasks ORDER BY id");
+  return result.rows.map(mapTaskRow);
+}
+
+async function getTaskById(id) {
+  const taskId = normalizeTaskId(id);
+
+  if (!taskId) {
+    return null;
+  }
+
+  const result = await pool.query("SELECT * FROM tasks WHERE id = $1", [
+    taskId,
+  ]);
+
+  return mapTaskRow(result.rows[0]);
+}
+
 module.exports = {
+  getAllTasks,
+  getTaskById,
   initializeDatabase,
   mapTaskRow,
 };

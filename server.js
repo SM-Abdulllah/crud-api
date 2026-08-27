@@ -4,7 +4,11 @@ const express = require("express");
 const Database = require("better-sqlite3");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
-const { initializeDatabase } = require("./repository/postgresTaskRepository");
+const {
+  getAllTasks,
+  getTaskById: getPostgresTaskById,
+  initializeDatabase,
+} = require("./repository/postgresTaskRepository");
 
 const app = express();
 const PORT = 3000;
@@ -90,6 +94,12 @@ function validateTaskUpdate(body) {
   return null;
 }
 
+function asyncHandler(handler) {
+  return (req, res, next) => {
+    Promise.resolve(handler(req, res, next)).catch(next);
+  };
+}
+
 app.get("/", (req, res) => {
   res.json({
     name: "Task API",
@@ -108,20 +118,26 @@ app.get(["/docs", "/docs/"], (req, res) => {
 
 app.use("/docs", swaggerUi.serve);
 
-app.get("/tasks", (req, res) => {
-  const tasks = db.prepare("SELECT * FROM tasks").all().map(mapTaskRow);
-  res.json(tasks);
-});
+app.get(
+  "/tasks",
+  asyncHandler(async (req, res) => {
+    const tasks = await getAllTasks();
+    res.json(tasks);
+  })
+);
 
-app.get("/tasks/:id", (req, res) => {
-  const task = findTaskById(req.params.id);
+app.get(
+  "/tasks/:id",
+  asyncHandler(async (req, res) => {
+    const task = await getPostgresTaskById(req.params.id);
 
-  if (!task) {
-    return res.status(404).json({ error: "Task not found" });
-  }
+    if (!task) {
+      return res.status(404).json({ error: "Task not found" });
+    }
 
-  res.json(task);
-});
+    res.json(task);
+  })
+);
 
 app.post("/tasks", (req, res) => {
   const { title } = req.body;
