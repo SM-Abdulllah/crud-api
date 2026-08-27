@@ -3,7 +3,7 @@
   "info": {
     "title": "Task API",
     "version": "1.0",
-    "description": "A small beginner-friendly API for creating, reading, updating, and deleting SQLite-backed tasks."
+    "description": "A small beginner-friendly API for creating, reading, updating, and deleting PostgreSQL-backed tasks."
   },
   "servers": [
     {
@@ -59,7 +59,7 @@
     "/tasks": {
       "get": {
         "summary": "List all tasks",
-        "description": "Returns every task currently stored in SQLite.",
+        "description": "Returns every task currently stored in PostgreSQL.",
         "responses": {
           "200": {
             "description": "Task list",

@@ -1,0 +1,17 @@
+PostgreSQL data evidence
+docker compose exec -T db psql -U postgres -d tasks -c "\dt" -c "SELECT * FROM tasks ORDER BY id;"
+
+         List of relations
+ Schema | Name  | Type  |  Owner   
+--------+-------+-------+----------
+ public | tasks | table | postgres
+(1 row)
+
+ id |                title                 | done 
+----+--------------------------------------+------
+  1 | Learn Express basics                 | t
+  2 | Build a CRUD API                     | f
+  3 | Document the endpoints               | f
+  4 | Persistence test task 20260828045232 | f
+(4 rows)
+

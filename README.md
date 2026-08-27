@@ -1,67 +1,84 @@
 # Task API
 
-A small CRUD API for managing a to-do list. Week 3 changed the storage from memory to SQLite, while keeping the same API endpoints and response shapes from Assignment 1.
+A small CRUD API for managing tasks. This is the same repository used across the storage progression:
 
-Before:
-`Client -> API -> in-memory array`
+- A1: tasks were stored in an in-memory array.
+- A2: tasks were stored in a local SQLite file.
+- A3: tasks are stored in PostgreSQL running in Docker.
 
-Now:
-`Client -> API -> SQLite database`
+The API contract stayed the same while the storage backend changed. This version uses PostgreSQL as the active task database and Docker Compose to start the API and database together.
 
 ## Tech Stack
 
 - Node.js
 - Express
-- better-sqlite3
-- SQLite
+- PostgreSQL
+- node-postgres (`pg`)
+- Docker / Docker Compose
 - Swagger UI / OpenAPI
 
-## Why SQLite
+## Architecture
 
-SQLite is lightweight and stores the whole database in one file. It does not need a separate database server, so setup stays simple for this learning project. Unlike the old in-memory array, SQLite keeps the tasks after the Node app is stopped and started again.
+This project is intentionally small and does not have a separate service layer yet. Database-specific code is isolated in the repository module.
 
-## Database
+```text
+Client
+  |
+  v
+Express API routes
+  |
+  v
+Postgres task repository
+  |
+  v
+PostgreSQL container
+  |
+  v
+Docker volume: taskdata
+```
 
-Database file:
-`tasks.db`
+The routes still handle the same validation and response shapes from A1/A2. The storage calls now go through `repository/postgresTaskRepository.js`.
 
-The app creates `tasks.db` automatically the first time it runs. It also creates the `tasks` table automatically and seeds three example tasks only when the table is empty.
-
-`tasks.db` is git-ignored on purpose, so every fresh clone creates its own local database file.
-
-## Installation
+## Clean Setup
 
 ```bash
 git clone https://github.com/SM-Abdulllah/crud-api.git
 cd crud-api
-npm install
+cp .env.example .env
+docker compose up --build
 ```
 
-## Run
+On Windows Command Prompt, copy the environment file with:
+
+```cmd
+copy .env.example .env
+```
+
+After the first build, this also starts the stack:
 
 ```bash
-npm start
+docker compose up
 ```
 
-Server:
+API:
 http://localhost:3000
 
 Swagger:
 http://localhost:3000/docs
 
-## A3 Stage 0: Postgres in Docker
+## Environment Variables
 
-The first containerized database check used the official Postgres image with a named Docker volume:
+The real `.env` file is local and git-ignored. `.env.example` is committed so a fresh clone knows which keys are needed.
 
-```bash
-docker run --name taskdb -e POSTGRES_PASSWORD=dev -e POSTGRES_DB=tasks -p 5432:5432 -v taskdata:/var/lib/postgresql/data -d postgres:16-alpine
-```
-
-`docker exec taskdb pg_isready -U postgres -d tasks` confirmed that Postgres was accepting connections on port 5432.
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Direct local Node connection string. Compose overrides the API connection to use `db:5432`. |
+| `POSTGRES_USER` | PostgreSQL username for the Docker database. |
+| `POSTGRES_PASSWORD` | Local development PostgreSQL password. |
+| `POSTGRES_DB` | PostgreSQL database name. |
+| `POSTGRES_PORT` | Host port published for local database access. This project defaults to `15432` to avoid common local Postgres conflicts. |
 
 ## Endpoints
-
-The CRUD endpoint contract stayed the same as Assignment 1.
 
 | Method | Endpoint | Description | Success Status |
 | --- | --- | --- | --- |
@@ -74,63 +91,90 @@ The CRUD endpoint contract stayed the same as Assignment 1.
 | PUT | `/tasks/:id` | Update a task title, done value, or both | 200 |
 | DELETE | `/tasks/:id` | Delete a task | 204 |
 
-## Example Task
+Validation errors return `400` with a JSON `error` message. Unknown task IDs return `404` with a JSON `error` message. A successful delete returns `204` with an empty response body.
 
-The API returns `done` as a normal JSON boolean, even though SQLite stores it as `0` or `1`.
+## Database
 
-```json
-{
-  "id": 1,
-  "title": "Learn Express basics",
-  "done": true
-}
+The app creates the `tasks` table automatically on startup:
+
+```sql
+CREATE TABLE IF NOT EXISTS tasks (
+  id SERIAL PRIMARY KEY,
+  title TEXT NOT NULL,
+  done BOOLEAN NOT NULL DEFAULT FALSE
+);
 ```
 
-## Example curl
+It seeds these three starter tasks only when the table is empty:
 
-Request:
+```text
+1. Learn Express basics
+2. Build a CRUD API
+3. Document the endpoints
+```
+
+Restarting the API does not duplicate seed data.
+
+## Real curl Output
+
+This was captured against the Docker Compose stack after a clean test volume was created:
 
 ```bash
-curl -i http://localhost:3000/tasks/1
+curl -i http://localhost:3000/tasks
 ```
-
-Actual output from the SQLite-backed application:
 
 ```http
 HTTP/1.1 200 OK
 X-Powered-By: Express
 Content-Type: application/json; charset=utf-8
-Content-Length: 51
-ETag: W/"33-3oxX/lmnlLEYtTkLFbs+TXLSipw"
-Date: Thu, 27 Aug 2026 22:58:19 GMT
+Content-Length: 157
+ETag: W/"9d-yNlHFzTfMn01eo82NWqhHYOi9HQ"
+Date: Thu, 27 Aug 2026 23:52:14 GMT
 Connection: keep-alive
 Keep-Alive: timeout=5
 
-{"id":1,"title":"Learn Express basics","done":true}
+[{"id":1,"title":"Learn Express basics","done":true},{"id":2,"title":"Build a CRUD API","done":false},{"id":3,"title":"Document the endpoints","done":false}]
 ```
 
-## SQL Example
+## Persistence Test
 
-This query was run during the Stage 4 SQL exploration:
+The persistence check used the named Docker volume `taskdata`.
 
-```sql
-SELECT * FROM tasks WHERE done = 1;
+1. Clean database row count before test: `3`.
+2. Created task through the API:
+
+```json
+{"id":4,"title":"Persistence test task 20260828045232","done":false}
 ```
 
-It returned completed tasks from the real `tasks.db` file. Running `UPDATE tasks SET done = 1;` changed all rows to completed, and `GET /tasks` immediately showed every task with `"done": true`.
+3. Verified the same row in PostgreSQL with `psql`.
+4. Ran `docker compose down`.
+5. Ran `docker compose up -d`.
+6. Called `GET /tasks/4` and received the same row.
+7. Checked PostgreSQL again and the row count was `4`.
+
+The row survived because `docker compose down` removes containers but does not remove the named `taskdata` volume.
+
+## PostgreSQL Data Evidence
+
+The image below was generated from live `psql` output during verification.
+
+![PostgreSQL data evidence](docs/postgres-data.png)
+
+The same output is also saved in `docs/postgres-data.txt`.
 
 ## Swagger UI
 
-Swagger UI documents every endpoint and lets you test the full CRUD cycle with the "Try it out" button.
+Swagger UI is still available at `/docs` and documents the same CRUD endpoints.
 
 ![Swagger UI](docs/swagger-ui.png)
 
-## SQLite Database Viewer
+## Useful Commands
 
-The screenshot below shows `tasks.db` opened in sqlite-web, a SQLite database browser.
-
-![SQLite database in sqlite-web](docs/db-browser.png)
-
-## Persistence Behavior
-
-Tasks are stored in SQLite instead of a JavaScript array. If you create or update a task, stop the server, and start it again, the task is still there because it was saved in `tasks.db`.
+```bash
+docker compose config
+docker compose ps
+docker compose exec db pg_isready -U postgres -d tasks
+docker compose exec db psql -U postgres -d tasks -c "SELECT * FROM tasks;"
+npm test
+```
