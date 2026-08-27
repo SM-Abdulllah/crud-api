@@ -1,7 +1,7 @@
 {
   "name": "crud-api",
   "version": "1.0.0",
-  "description": "A beginner-friendly CRUD API for managing in-memory tasks.",
+  "description": "A beginner-friendly CRUD API for managing SQLite-backed tasks.",
   "main": "server.js",
   "scripts": {
     "start": "node server.js"

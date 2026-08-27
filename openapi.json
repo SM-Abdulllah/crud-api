@@ -3,7 +3,7 @@
   "info": {
     "title": "Task API",
     "version": "1.0",
-    "description": "A small beginner-friendly API for creating, reading, updating, and deleting in-memory tasks."
+    "description": "A small beginner-friendly API for creating, reading, updating, and deleting SQLite-backed tasks."
   },
   "servers": [
     {
@@ -59,7 +59,7 @@
     "/tasks": {
       "get": {
         "summary": "List all tasks",
-        "description": "Returns every task currently stored in memory.",
+        "description": "Returns every task currently stored in SQLite.",
         "responses": {
           "200": {
             "description": "Task list",
@@ -273,7 +273,7 @@
               "$ref": "#/components/schemas/Error"
             },
             "example": {
-              "error": "Task 99 not found"
+              "error": "Task not found"
             }
           }
         }
@@ -357,7 +357,7 @@
         "properties": {
           "error": {
             "type": "string",
-            "example": "Task 99 not found"
+            "example": "Task not found"
           }
         }
       }
