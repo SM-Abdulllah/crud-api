@@ -1,7 +1,10 @@
+require("dotenv").config({ quiet: true });
+
 const express = require("express");
 const Database = require("better-sqlite3");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
+const { initializeDatabase } = require("./repository/postgresTaskRepository");
 
 const app = express();
 const PORT = 3000;
@@ -184,6 +187,15 @@ app.use((err, req, res, next) => {
   next(err);
 });
 
-app.listen(PORT, () => {
-  console.log(`Task API is running on http://localhost:${PORT}`);
+async function start() {
+  await initializeDatabase();
+
+  app.listen(PORT, () => {
+    console.log(`Task API is running on http://localhost:${PORT}`);
+  });
+}
+
+start().catch((error) => {
+  console.error("Failed to start Task API:", error.message);
+  process.exit(1);
 });
