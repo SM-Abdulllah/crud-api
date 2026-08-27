@@ -42,14 +42,22 @@ if (taskCount === 0) {
   seedDatabase(seedTasks);
 }
 
-const tasks = seedTasks.map((task, index) => ({
-  id: index + 1,
-  title: task.title,
-  done: task.done,
-}));
+function mapTaskRow(row) {
+  if (!row) {
+    return null;
+  }
+
+  return {
+    id: row.id,
+    title: row.title,
+    done: Boolean(row.done),
+  };
+}
 
 function findTaskById(id) {
-  return tasks.find((task) => task.id === Number(id));
+  return mapTaskRow(
+    db.prepare("SELECT * FROM tasks WHERE id = ?").get(Number(id))
+  );
 }
 
 function isValidTitle(title) {
@@ -106,6 +114,7 @@ app.get(["/docs", "/docs/"], (req, res) => {
 app.use("/docs", swaggerUi.serve);
 
 app.get("/tasks", (req, res) => {
+  const tasks = db.prepare("SELECT * FROM tasks").all().map(mapTaskRow);
   res.json(tasks);
 });
 
@@ -113,7 +122,7 @@ app.get("/tasks/:id", (req, res) => {
   const task = findTaskById(req.params.id);
 
   if (!task) {
-    return res.status(404).json({ error: `Task ${req.params.id} not found` });
+    return res.status(404).json({ error: "Task not found" });
   }
 
   res.json(task);
