@@ -51,12 +51,14 @@ async function fetchHtml(url, options) {
 
   if (await fileExists(cachePath)) {
     const html = await fs.readFile(cachePath, "utf8");
+    const stats = await fs.stat(cachePath);
     console.log(`CACHE HIT ${label} size=${Buffer.byteLength(html)} bytes`);
     return {
       html,
       url,
       fromCache: true,
       size: Buffer.byteLength(html),
+      fetchedAt: stats.mtime.toISOString(),
     };
   }
 
@@ -93,6 +95,7 @@ async function fetchHtml(url, options) {
   }
 
   const html = await response.text();
+  const fetchedAt = new Date().toISOString();
   await fs.mkdir(path.dirname(cachePath), { recursive: true });
   await fs.writeFile(cachePath, html, "utf8");
 
@@ -103,6 +106,7 @@ async function fetchHtml(url, options) {
     url,
     fromCache: false,
     size: Buffer.byteLength(html),
+    fetchedAt,
   };
 }
 

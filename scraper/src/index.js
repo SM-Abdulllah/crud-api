@@ -1,6 +1,9 @@
 const path = require("node:path");
+const fs = require("node:fs/promises");
 const { fetchHtml } = require("./fetcher");
+const { normalizeBookRecord } = require("./normalize");
 const { parseBookPage, parseCataloguePage } = require("./parser");
+const { bookSchema } = require("./schema");
 
 const firstCataloguePage = "https://books.toscrape.com/catalogue/page-1.html";
 
@@ -61,18 +64,13 @@ async function scrapeRawRecords() {
   const rawRecords = [];
 
   for (const book of discovery.uniqueBooks) {
-    const { html } = await fetchHtml(book.product_url, {
+    const { fetchedAt, html } = await fetchHtml(book.product_url, {
       cachePath: cachePathForBook(book.product_url),
       label: `detail-${rawRecords.length + 1}`,
     });
 
     rawRecords.push(
-      parseBookPage(
-        html,
-        book.product_url,
-        book.source_page,
-        new Date().toISOString()
-      )
+      parseBookPage(html, book.product_url, book.source_page, fetchedAt)
     );
   }
 
@@ -82,14 +80,71 @@ async function scrapeRawRecords() {
   };
 }
 
+function validateRecords(rawRecords) {
+  const validRecords = [];
+  const errors = [];
+  const seenUrls = new Set();
+
+  for (const rawRecord of rawRecords) {
+    try {
+      const normalizedRecord = normalizeBookRecord(rawRecord);
+      const validation = bookSchema.safeParse(normalizedRecord);
+
+      if (!validation.success) {
+        errors.push({
+          product_url: rawRecord.product_url,
+          reason: "schema validation failed",
+          issues: validation.error.issues.map((issue) => ({
+            path: issue.path.join("."),
+            message: issue.message,
+          })),
+        });
+        continue;
+      }
+
+      if (seenUrls.has(validation.data.product_url)) {
+        continue;
+      }
+
+      seenUrls.add(validation.data.product_url);
+      validRecords.push(validation.data);
+    } catch (error) {
+      errors.push({
+        product_url: rawRecord.product_url,
+        reason: error.message,
+        issues: [],
+      });
+    }
+  }
+
+  return {
+    validRecords,
+    errors,
+  };
+}
+
+async function writeJson(filePath, data) {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, `${JSON.stringify(data, null, 2)}\n`, "utf8");
+}
+
+async function writeOutputs(validRecords, errors) {
+  await writeJson(path.join("output", "books.json"), validRecords);
+  await writeJson(path.join("output", "errors.json"), errors);
+}
+
 async function main() {
   const result = await scrapeRawRecords();
+  const { validRecords, errors } = validateRecords(result.rawRecords);
+  await writeOutputs(validRecords, errors);
 
   console.log(`catalogue_pages=${result.cataloguePages.length}`);
   console.log(`discovered=${result.discoveredBooks.length}`);
   console.log(`unique_urls=${result.uniqueBooks.length}`);
   console.log(`detail_pages=${result.rawRecords.length}`);
   console.log(JSON.stringify(result.rawRecords[0], null, 2));
+  console.log(`valid_records=${validRecords.length}`);
+  console.log(`invalid_records=${errors.length}`);
 }
 
 main().catch((error) => {
@@ -101,4 +156,6 @@ module.exports = {
   cachePathForBook,
   discoverCataloguePages,
   scrapeRawRecords,
+  validateRecords,
+  writeOutputs,
 };
