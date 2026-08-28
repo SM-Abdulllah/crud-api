@@ -43,6 +43,22 @@ function validateAuthBody(body) {
   return null;
 }
 
+function extractBearerToken(req) {
+  const authHeader = req.get("Authorization");
+
+  if (!authHeader) {
+    return null;
+  }
+
+  const parts = authHeader.trim().split(/\s+/);
+
+  if (parts.length !== 2 || parts[0] !== "Bearer" || !parts[1]) {
+    return null;
+  }
+
+  return parts[1];
+}
+
 function validateTaskUpdate(body) {
   if (!body || Object.keys(body).length === 0) {
     return "Request body must include title or done";
@@ -90,6 +106,10 @@ app.get(["/docs", "/docs/"], (req, res) => {
 
 app.use("/docs", swaggerUi.serve);
 
+app.get("/public/info", (req, res) => {
+  res.json({ message: "Welcome stranger! This info is public." });
+});
+
 app.post(
   "/auth/signup",
   asyncHandler(async (req, res) => {
@@ -136,6 +156,16 @@ app.post(
     });
   })
 );
+
+app.get("/protected/profile", (req, res) => {
+  const token = extractBearerToken(req);
+
+  if (!token) {
+    return res.status(401).json({ error: "Access token required" });
+  }
+
+  res.json({ message: "Access token received" });
+});
 
 app.get(
   "/tasks",
