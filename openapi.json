@@ -3,7 +3,7 @@
   "info": {
     "title": "Task API",
     "version": "1.0",
-    "description": "A small beginner-friendly API for creating, reading, updating, and deleting PostgreSQL-backed tasks."
+    "description": "A small beginner-friendly API for Supabase Auth, protected routes, and PostgreSQL-backed CRUD tasks."
   },
   "servers": [
     {
@@ -27,7 +27,16 @@
                 "example": {
                   "name": "Task API",
                   "version": "1.0",
-                  "endpoints": ["/tasks"]
+                  "endpoints": [
+                    "/auth/signup",
+                    "/auth/login",
+                    "/auth/logout",
+                    "/public/info",
+                    "/protected/profile",
+                    "/protected/dashboard",
+                    "/tasks",
+                    "/docs"
+                  ]
                 }
               }
             }
@@ -52,6 +61,192 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/auth/signup": {
+      "post": {
+        "summary": "Sign up with email and password",
+        "description": "Creates a Supabase Auth user and returns the created user details.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthRequest"
+              },
+              "example": {
+                "email": "student@example.com",
+                "password": "password123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "User created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthUser"
+                },
+                "example": {
+                  "id": "11111111-1111-1111-1111-111111111111",
+                  "email": "student@example.com",
+                  "created_at": "2026-08-28T00:00:00.000Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          }
+        }
+      }
+    },
+    "/auth/login": {
+      "post": {
+        "summary": "Log in with email and password",
+        "description": "Authenticates through Supabase Auth and returns access and refresh tokens.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AuthRequest"
+              },
+              "example": {
+                "email": "student@example.com",
+                "password": "password123"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Login succeeded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokens"
+                },
+                "example": {
+                  "access_token": "eyJ...",
+                  "refresh_token": "refresh-token-value"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/auth/logout": {
+      "post": {
+        "summary": "Log out the current session",
+        "description": "Revokes the current Supabase Auth session using the bearer token.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Logout succeeded with no response body"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/public/info": {
+      "get": {
+        "summary": "Show public information",
+        "description": "Returns public information without requiring authentication.",
+        "responses": {
+          "200": {
+            "description": "Public information",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicInfo"
+                },
+                "example": {
+                  "message": "Welcome stranger! This info is public."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/protected/profile": {
+      "get": {
+        "summary": "Show the authenticated profile",
+        "description": "Verifies the bearer token with Supabase Auth and returns safe user profile fields.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Authenticated user profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Profile"
+                },
+                "example": {
+                  "id": "11111111-1111-1111-1111-111111111111",
+                  "email": "student@example.com",
+                  "created_at": "2026-08-28T00:00:00.000Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          }
+        }
+      }
+    },
+    "/protected/dashboard": {
+      "get": {
+        "summary": "Show the protected dashboard",
+        "description": "Returns protected dashboard data for a verified Supabase Auth user.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Protected dashboard",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Dashboard"
+                },
+                "example": {
+                  "message": "Welcome to your protected dashboard",
+                  "user": {
+                    "id": "11111111-1111-1111-1111-111111111111",
+                    "email": "student@example.com"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
           }
         }
       }
@@ -239,6 +434,13 @@
     }
   },
   "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
+      }
+    },
     "parameters": {
       "TaskId": {
         "name": "id",
@@ -277,6 +479,19 @@
             }
           }
         }
+      },
+      "Unauthorized": {
+        "description": "Authentication failed or a bearer token was not supplied.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "error": "Invalid or expired token"
+            }
+          }
+        }
       }
     },
     "schemas": {
@@ -296,7 +511,16 @@
             "items": {
               "type": "string"
             },
-            "example": ["/tasks"]
+            "example": [
+              "/auth/signup",
+              "/auth/login",
+              "/auth/logout",
+              "/public/info",
+              "/protected/profile",
+              "/protected/dashboard",
+              "/tasks",
+              "/docs"
+            ]
           }
         }
       },
@@ -306,6 +530,118 @@
           "status": {
             "type": "string",
             "example": "ok"
+          }
+        }
+      },
+      "AuthRequest": {
+        "type": "object",
+        "required": ["email", "password"],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "student@example.com"
+          },
+          "password": {
+            "type": "string",
+            "format": "password",
+            "example": "password123"
+          }
+        }
+      },
+      "AuthUser": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "11111111-1111-1111-1111-111111111111"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "student@example.com"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-08-28T00:00:00.000Z"
+          }
+        }
+      },
+      "AuthTokens": {
+        "type": "object",
+        "required": ["access_token", "refresh_token"],
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "description": "Supabase JWT access token for bearer authentication.",
+            "example": "eyJ..."
+          },
+          "refresh_token": {
+            "type": "string",
+            "description": "Supabase refresh token for the authenticated session.",
+            "example": "refresh-token-value"
+          }
+        }
+      },
+      "PublicInfo": {
+        "type": "object",
+        "required": ["message"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Welcome stranger! This info is public."
+          }
+        }
+      },
+      "Profile": {
+        "type": "object",
+        "required": ["id", "email", "created_at"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "11111111-1111-1111-1111-111111111111"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "student@example.com"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "example": "2026-08-28T00:00:00.000Z"
+          }
+        }
+      },
+      "Dashboard": {
+        "type": "object",
+        "required": ["message", "user"],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "Welcome to your protected dashboard"
+          },
+          "user": {
+            "$ref": "#/components/schemas/DashboardUser"
+          }
+        }
+      },
+      "DashboardUser": {
+        "type": "object",
+        "required": ["id", "email"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "example": "11111111-1111-1111-1111-111111111111"
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "example": "student@example.com"
           }
         }
       },

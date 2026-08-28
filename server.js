@@ -77,7 +77,16 @@ app.get("/", (req, res) => {
   res.json({
     name: "Task API",
     version: "1.0",
-    endpoints: ["/tasks"],
+    endpoints: [
+      "/auth/signup",
+      "/auth/login",
+      "/auth/logout",
+      "/public/info",
+      "/protected/profile",
+      "/protected/dashboard",
+      "/tasks",
+      "/docs",
+    ],
   });
 });
 
