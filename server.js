@@ -3,7 +3,7 @@ require("dotenv").config({ quiet: true });
 const express = require("express");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
-require("./lib/supabaseClient");
+const { supabase } = require("./lib/supabaseClient");
 const {
   createTask,
   deleteTask,
@@ -25,6 +25,22 @@ const swaggerHtml = swaggerUi
 
 function isValidTitle(title) {
   return typeof title === "string" && title.trim().length > 0;
+}
+
+function isNonEmptyString(value) {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+function validateAuthBody(body) {
+  if (!body || !isNonEmptyString(body.email)) {
+    return "Email is required";
+  }
+
+  if (!isNonEmptyString(body.password)) {
+    return "Password is required";
+  }
+
+  return null;
 }
 
 function validateTaskUpdate(body) {
@@ -73,6 +89,53 @@ app.get(["/docs", "/docs/"], (req, res) => {
 });
 
 app.use("/docs", swaggerUi.serve);
+
+app.post(
+  "/auth/signup",
+  asyncHandler(async (req, res) => {
+    const validationError = validateAuthBody(req.body);
+
+    if (validationError) {
+      return res.status(400).json({ error: validationError });
+    }
+
+    const { data, error } = await supabase.auth.signUp({
+      email: req.body.email.trim(),
+      password: req.body.password,
+    });
+
+    if (error) {
+      return res.status(400).json({ error: error.message });
+    }
+
+    res.status(201).json(data.user);
+  })
+);
+
+app.post(
+  "/auth/login",
+  asyncHandler(async (req, res) => {
+    const validationError = validateAuthBody(req.body);
+
+    if (validationError) {
+      return res.status(400).json({ error: validationError });
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: req.body.email.trim(),
+      password: req.body.password,
+    });
+
+    if (error || !data.session) {
+      return res.status(401).json({ error: "Invalid login credentials" });
+    }
+
+    res.json({
+      access_token: data.session.access_token,
+      refresh_token: data.session.refresh_token,
+    });
+  })
+);
 
 app.get(
   "/tasks",
