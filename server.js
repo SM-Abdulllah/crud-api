@@ -3,6 +3,7 @@ require("dotenv").config({ quiet: true });
 const express = require("express");
 const swaggerUi = require("swagger-ui-express");
 const openapi = require("./openapi.json");
+require("./lib/supabaseClient");
 const {
   createTask,
   deleteTask,
@@ -13,7 +14,7 @@ const {
 } = require("./repository/postgresTaskRepository");
 
 const app = express();
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
 app.use(express.json());
 
@@ -165,6 +166,7 @@ async function start() {
 
   app.listen(PORT, () => {
     console.log(`Task API is running on http://localhost:${PORT}`);
+    console.log("Supabase client initialized");
   });
 }
 
