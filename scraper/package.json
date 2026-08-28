@@ -4,7 +4,8 @@
   "description": "W5 A9 polite scraper for the Books to Scrape sandbox.",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js"
+    "start": "node src/index.js",
+    "test:broken": "node src/index.js --with-fake-url"
   },
   "dependencies": {
     "cheerio": "^1.1.2",

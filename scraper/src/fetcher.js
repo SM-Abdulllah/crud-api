@@ -43,7 +43,7 @@ async function waitBeforeLiveRequest() {
 }
 
 async function fetchHtml(url, options) {
-  const { cachePath, label = url } = options;
+  const { cachePath, label = url, metrics } = options;
 
   if (!cachePath) {
     throw new Error("cachePath is required");
@@ -53,6 +53,11 @@ async function fetchHtml(url, options) {
     const html = await fs.readFile(cachePath, "utf8");
     const stats = await fs.stat(cachePath);
     console.log(`CACHE HIT ${label} size=${Buffer.byteLength(html)} bytes`);
+
+    if (metrics) {
+      metrics.cache_hits += 1;
+    }
+
     return {
       html,
       url,
@@ -61,6 +66,41 @@ async function fetchHtml(url, options) {
       fetchedAt: stats.mtime.toISOString(),
     };
   }
+
+  return fetchLiveHtml(url, {
+    cachePath,
+    label,
+    metrics,
+  });
+}
+
+async function fetchLiveHtml(url, options) {
+  const { cachePath, label, metrics } = options;
+  let lastError;
+
+  for (let attempt = 1; attempt <= 2; attempt += 1) {
+    try {
+      return await fetchLiveHtmlOnce(url, {
+        cachePath,
+        label,
+        metrics,
+      });
+    } catch (error) {
+      lastError = error;
+
+      if (attempt === 2 || !shouldRetry(error)) {
+        break;
+      }
+
+      console.log(`RETRY ${label} reason=${retryReason(error)}`);
+    }
+  }
+
+  throw lastError;
+}
+
+async function fetchLiveHtmlOnce(url, options) {
+  const { cachePath, label, metrics } = options;
 
   await waitBeforeLiveRequest();
 
@@ -101,6 +141,10 @@ async function fetchHtml(url, options) {
 
   console.log(`FETCH ${label} status=200 size=${Buffer.byteLength(html)} bytes`);
 
+  if (metrics) {
+    metrics.pages_fetched += 1;
+  }
+
   return {
     html,
     url,
@@ -110,10 +154,31 @@ async function fetchHtml(url, options) {
   };
 }
 
+function shouldRetry(error) {
+  const status = error.details && error.details.status;
+
+  if (status === 403 || status === 404) {
+    return false;
+  }
+
+  return !status || status >= 500;
+}
+
+function retryReason(error) {
+  const details = error.details || {};
+
+  if (details.status) {
+    return `HTTP ${details.status}`;
+  }
+
+  return details.reason || error.message;
+}
+
 module.exports = {
   FetchError,
   MIN_DELAY_MS,
   REQUEST_TIMEOUT_MS,
   USER_AGENT,
   fetchHtml,
+  shouldRetry,
 };

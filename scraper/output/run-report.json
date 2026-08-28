@@ -1,0 +1,22 @@
+{
+  "start_time": "2026-08-28T07:37:31.980Z",
+  "end_time": "2026-08-28T07:37:33.773Z",
+  "duration_ms": 1793,
+  "pages_fetched": 0,
+  "cache_hits": 63,
+  "valid_records": 60,
+  "invalid_records": 0,
+  "failed_pages": 1,
+  "catalogue_pages": 3,
+  "discovered": 60,
+  "unique_urls": 60,
+  "detail_pages": 60,
+  "failed_page_details": [
+    {
+      "product_url": "https://books.toscrape.com/catalogue/a9-fake-broken-book/index.html",
+      "source_page": "https://books.toscrape.com/catalogue/page-1.html",
+      "reason": "Failed to fetch https://books.toscrape.com/catalogue/a9-fake-broken-book/index.html: HTTP 404",
+      "status": 404
+    }
+  ]
+}
